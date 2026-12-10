@@ -1,6 +1,6 @@
 # Mahaseel backend | باك محاصيل
 
-NestJS 11 / TypeScript API with PostgreSQL, Redis/BullMQ, Socket.IO auctions, local image uploads and email verification/recovery. This repository is the backend; the Next.js frontend is a separate repository.
+NestJS 11 / TypeScript API with PostgreSQL, Redis/BullMQ, Socket.IO auctions, local image uploads and email verification/recovery. This repository is the backend; the Next.js frontend is a separate repository: [mahaseel-frontend](https://github.com/abed33mohsen/mahaseel-frontend).
 
 ## Local demonstration
 
