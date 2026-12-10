@@ -2,6 +2,12 @@
 
 NestJS 11 / TypeScript API with PostgreSQL, Redis/BullMQ, Socket.IO auctions, local image uploads and email verification/recovery. This repository is the backend; the Next.js frontend is a separate repository: [mahaseel-frontend](https://github.com/abed33mohsen/mahaseel-frontend).
 
+## Quick setup with the frontend
+
+Place this repository beside mahaseel-frontend (GitHub ZIP suffixes -main/-master are supported). Install Node.js 22 LTS and start Docker Desktop. In the frontend folder run npm run setup, then npm run start:local. On Windows, use Setup-Mahaseel.cmd then Start-Mahaseel.cmd. Stop the application servers with npm run stop:local or Stop-Mahaseel.cmd; Docker data is kept.
+
+The frontend setup installs dependencies for both projects, builds this backend and the frontend presentation build, and generates matching local secrets without replacing existing non-empty values. A custom backend location can be selected with npm run setup -- --backend "path/to/backend". No sample accounts/products are created automatically. Manual setup is documented below.
+
 ## Local demonstration
 
 Requirements: Node.js 22 LTS, npm, PostgreSQL 16, Redis 7 and an SMTP server. The frontend repository includes compose.local.yaml for PostgreSQL, Redis and Mailpit; start those services there first.
