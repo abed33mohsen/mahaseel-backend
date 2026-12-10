@@ -1,0 +1,96 @@
+import { IsIn } from 'class-validator';
+import { DemoPaymentsService } from './demo-payments.service';
+class DemoPaymentOutcomeDto { @IsIn(['success', 'failure']) outcome: 'success' | 'failure'; }
+import {
+  Controller,
+  Get,
+  Post,
+  Param,
+  Body,
+  UseGuards,
+  Req,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  BadRequestException,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import type { RawBodyRequest } from '@nestjs/common';
+import {
+  ApiTags,
+  ApiBearerAuth,
+  ApiOperation,
+  ApiExcludeEndpoint,
+} from '@nestjs/swagger';
+import { PaymentsService } from './payments.service';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { CurrentUser, Roles, Public } from '../../common/decorators';
+import { Role } from 'src/common/enums/role.enum';
+import type { AuthUser } from 'src/common/types';
+
+@ApiTags('payments')
+@Controller('payments')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class PaymentsController {
+  constructor(private readonly paymentsService: PaymentsService, private readonly demoPayments: DemoPaymentsService) {}
+
+  @Get('demo/:id')
+  @Roles(Role.BUYER)
+  getDemo(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.demoPayments.detail(id, user.sub);
+  }
+  @Post('demo/:id')
+  @Roles(Role.BUYER)
+  @HttpCode(HttpStatus.OK)
+  settleDemo(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser, @Body() dto: DemoPaymentOutcomeDto) {
+    return this.demoPayments.settle(id, user.sub, dto.outcome);
+  }
+
+  @Get()
+  @Roles(Role.BUYER)
+  @ApiOperation({ summary: 'List buyer payments' })
+  getBuyerPayments(@CurrentUser() user: AuthUser) {
+    return this.paymentsService.getBuyerPayments(user.sub);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get payment detail' })
+  getPaymentDetail(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.getPaymentDetail(id, user.sub);
+  }
+
+  @Post('orders/:orderId/initiate')
+  @Roles(Role.BUYER)
+  @ApiOperation({
+    summary:
+      'Initiate payment for accepted order (redirects to stripe checkout)',
+  })
+  initiatePayment(
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.paymentsService.initiatePayment(orderId, user.sub);
+  }
+
+  @Post('webhook')
+  @Public()
+  @HttpCode(HttpStatus.OK)
+  @ApiExcludeEndpoint()
+  async handleWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Headers('stripe-signature') signature: string,
+  ) {
+    const rawBody = req.rawBody?.toString('utf-8');
+
+    if (!rawBody) {
+      throw new BadRequestException('Missing raw body');
+    }
+    await this.paymentsService.handleWebhook(rawBody, signature);
+    return { received: true };
+  }
+}

@@ -1,0 +1,25 @@
+# Mahaseel backend | باك محاصيل
+
+NestJS 11 / TypeScript API with PostgreSQL, Redis/BullMQ, Socket.IO auctions, local image uploads and email verification/recovery. This repository is the backend; the Next.js frontend is a separate repository.
+
+## Local demonstration
+
+Requirements: Node.js 22 LTS, npm, PostgreSQL 16, Redis 7 and an SMTP server. The frontend repository includes compose.local.yaml for PostgreSQL, Redis and Mailpit; start those services there first.
+
+1. Run npm ci (npm.cmd ci on Windows).
+2. Copy .env.example to .env and configure the database password and three distinct random JWT/admin secrets. ADMIN_SECRET must match the frontend server's value. Never commit .env.
+3. Local services: PostgreSQL 127.0.0.1:5432, Redis 127.0.0.1:16379, SMTP 127.0.0.1:1025. Default frontend: http://localhost:3001.
+4. Build with npm run build, then run npm run start:prod. Alternatively npm run dev starts watch mode.
+5. API: http://localhost:3000/api/v1. Development Swagger: http://localhost:3000/docs. Mailpit: http://localhost:8025.
+
+DB_SYNC=true is intended only for an empty, disposable local development database. Categories are seeded at application startup. Existing products, accounts and uploaded photos are private runtime data and are not shipped in Git.
+
+Register and verify your own buyer through the frontend. Merchant promotion and farm approval require an administrator. There is no shared admin password. The legacy admin.seed.ts does not create a usable email/password login; do not treat it as account setup. A trusted database operator must provision the first administrator (for example promote an already registered, verified local account to role admin), then sign in again.
+
+## Verification and scope
+
+The local project was tested through registration, activation, password reset, fixed-price orders, simulated payment, delivery confirmation, auctions/expiry/live updates, admin moderation and financial report/database comparisons. Backend compilation passed. These results do not establish a production deployment or a clean-machine installation test.
+
+PAYMENT_MODE=demo works only in development and does not charge real money. Mailpit captures mail locally. External email, Stripe and Google sign-in require separate credentials and validation. General complaints/report submission is not implemented.
+
+Never publish environment files, database dumps, uploads, private account fixtures or old file copies. Before publishing, inspect Git's candidate files. Preserve original authorship and licensing information; this preparation does not grant a new license.
