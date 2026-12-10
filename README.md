@@ -6,7 +6,7 @@ NestJS 11 / TypeScript API with PostgreSQL, Redis/BullMQ, Socket.IO auctions, lo
 
 Place this repository beside mahaseel-frontend (GitHub ZIP suffixes -main/-master are supported). Install Node.js 22 LTS and start Docker Desktop. In the frontend folder run npm run setup, then npm run start:local. On Windows, use Setup-Mahaseel.cmd then Start-Mahaseel.cmd. Stop the application servers with npm run stop:local or Stop-Mahaseel.cmd; Docker data is kept.
 
-The frontend setup installs dependencies for both projects, builds this backend and the frontend presentation build, and generates matching local secrets without replacing existing non-empty values. A custom backend location can be selected with npm run setup -- --backend "path/to/backend". No sample accounts/products are created automatically. Manual setup is documented below.
+The frontend setup installs dependencies for both projects, builds this backend and the frontend presentation build, and generates matching local secrets without replacing existing non-empty values. A custom backend location can be selected with npm run setup -- --backend "path/to/backend". After startup, run npm run demo:seed from the frontend (or Demo-Mahaseel.cmd) to create local demo accounts, an approved farm and six illustrated products. Credentials are random and saved only in frontend downloads/demo-accounts.txt. Rerunning preserves existing accounts, stock, orders and auction deadlines. The seed is restricted to the local development database with simulated payments. Manual setup is documented below.
 
 ## Local demonstration
 
