@@ -37,3 +37,7 @@ See [database initialization and integration tests](docs/DATABASE-AND-TESTS.md) 
 See [Socket.IO authentication and privacy](docs/SOCKET-SECURITY.md) for connection policy, room authorization, session revocation, and live-update tests.
 
 See [Google sign-in status](docs/GOOGLE-SIGN-IN.md) for the disabled routes, legacy-link behavior, and requirements before re-enabling.
+
+## Clean download check
+
+The public ZIP pair was installed and built with fresh settings and isolated Docker volumes on the existing Windows machine. The downloaded backend passed 22 tests and the frontend passed 44, with completed purchase and two-buyer live-auction workflows. Production dependency audit findings remain unresolved. See the frontend's [clean installation report](https://github.com/abed33mohsen/mahaseel-frontend/blob/main/docs/CLEAN-INSTALL-VERIFICATION.md) for the environment, scope, audit counts, and remaining delivery work.
