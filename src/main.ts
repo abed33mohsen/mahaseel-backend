@@ -59,7 +59,7 @@ async function bootstrap() {
     await app.register(fastifyStatic, {
       root, prefix: '/uploads/', decorateReply: false,
       index: false, dotfiles: 'deny',
-      setHeaders: (response) => { response.setHeader('X-Content-Type-Options', 'nosniff'); },
+      setHeaders: (response) => { response.header('X-Content-Type-Options', 'nosniff'); },
     });
   }
 

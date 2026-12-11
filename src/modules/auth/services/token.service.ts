@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { createHash } from 'crypto';
-import { v4 as uuid } from 'uuid';
+import { createHash, randomUUID as uuid } from 'node:crypto';
 import ms from 'ms';
 
 @Injectable()

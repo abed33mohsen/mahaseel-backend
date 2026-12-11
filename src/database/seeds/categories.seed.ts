@@ -13,10 +13,10 @@ import { AppDataSource } from '../../config/database.config';
  *   Level 2 — sub-categories     (parentId = parent slug lookup)
  *
  * Run:
- *   npx ts-node -r tsconfig-paths/register src/database/seeds/category.seed.ts
+ *   npm run seed:categories
  *
  * Or wire into a Seeder runner:
- *   npx typeorm-extension seed:run
+ *   npm run seed:run
  */
 
 // ─── Icon CDN ──────────────────────────────────────────────────────────────────
