@@ -26,6 +26,14 @@ Register and verify your own buyer through the frontend. Merchant promotion and 
 
 The local project was tested through registration, activation, password reset, fixed-price orders, simulated payment, delivery confirmation, auctions/expiry/live updates, admin moderation and financial report/database comparisons. Backend compilation passed. These results do not establish a production deployment or a clean-machine installation test.
 
-PAYMENT_MODE=demo works only in development and does not charge real money. Mailpit captures mail locally. External email, Stripe and Google sign-in require separate credentials and validation. General complaints/report submission is not implemented.
+PAYMENT_MODE=demo works only in development and does not charge real money. Mailpit captures mail locally. External email and Stripe require separate credentials and validation. Google sign-in is intentionally unavailable until its callback and token-exchange flow are completed; adding credentials alone does not enable it. General complaints/report submission is not implemented.
 
 Never publish environment files, database dumps, uploads, private account fixtures or old file copies. Before publishing, inspect Git's candidate files. Preserve original authorship and licensing information; this preparation does not grant a new license.
+
+## Database and regression verification
+
+See [database initialization and integration tests](docs/DATABASE-AND-TESTS.md) for the current empty-database migration track, historical upgrade limitations, and npm run test:integration. Existing DB_SYNC databases must not replay the baseline.
+
+See [Socket.IO authentication and privacy](docs/SOCKET-SECURITY.md) for connection policy, room authorization, session revocation, and live-update tests.
+
+See [Google sign-in status](docs/GOOGLE-SIGN-IN.md) for the disabled routes, legacy-link behavior, and requirements before re-enabling.

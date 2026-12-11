@@ -1,6 +1,7 @@
 import { registerAs } from '@nestjs/config';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import * as dotenv from 'dotenv';
+import { CurrentSchema1797033600000 } from '../database/migrations/1797033600000-CurrentSchema';
 dotenv.config();
 
 const options: DataSourceOptions = {
@@ -13,7 +14,7 @@ const options: DataSourceOptions = {
   synchronize: process.env.DB_SYNC === 'true',
   logging: process.env.DB_LOGGING === 'true',
   entities: [__dirname + '/../**/*.entity{.ts,.js}'],
-  migrations: [__dirname + '/../database/migrations/**{.ts,.js}'],
+  migrations: [CurrentSchema1797033600000],
   migrationsTableName: 'typeorm_migrations',
 };
 

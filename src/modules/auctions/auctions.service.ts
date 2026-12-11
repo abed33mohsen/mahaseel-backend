@@ -170,7 +170,7 @@ export class AuctionsService {
 
     // ── Post-commit side-effects (outside lock — Stripe/notifications are slow) ──
     await this.invalidateAuction(dto.productId, merchantId);
-    this.auctionsGateway.emitBidUpdate(dto.productId, {
+    await this.auctionsGateway.emitBidUpdate(dto.productId, {
       bidId: savedBid.id,
       amount: dto.amount,
       totalBids,
@@ -273,7 +273,7 @@ export class AuctionsService {
     }
 
     await this.invalidateAuction(productId, bidSnapshot.product?.merchantId);
-    this.auctionsGateway.emitBidUpdate(productId, {
+    await this.auctionsGateway.emitBidUpdate(productId, {
       currentBid: newCurrentBid,
     });
   }
@@ -392,7 +392,7 @@ export class AuctionsService {
     await this.invalidateAuction(bid.productId, merchantId);
 
     // ── Post-commit side-effects (outside lock) ────────────────────────────
-    this.auctionsGateway.emitAuctionClosed(
+    await this.auctionsGateway.emitAuctionClosed(
       bid.productId,
       bid.buyerId,
       bid.amount,
@@ -553,7 +553,7 @@ export class AuctionsService {
           await this.redis.releaseLock(LOCK_KEY(expiredProduct.id), lockToken);
 
           // ── Post-commit: winner path ─────────────────────────────────
-          this.auctionsGateway.emitAuctionClosed(
+          await this.auctionsGateway.emitAuctionClosed(
             product.id,
             topBid.buyerId,
             topBid.amount,
@@ -610,7 +610,7 @@ export class AuctionsService {
           // Release before notifications
           await this.redis.releaseLock(LOCK_KEY(expiredProduct.id), lockToken);
 
-          this.auctionsGateway.emitAuctionClosed(product.id, null, null);
+          await this.auctionsGateway.emitAuctionClosed(product.id, null, null);
 
           await this.notificationsService.notify(product.merchantId, {
             title: '',

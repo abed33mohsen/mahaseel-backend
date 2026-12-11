@@ -6,11 +6,11 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "migration:generate": "npx typeorm migration:generate src/database/migrations/$npm_config_name -d src/database/data-source.ts",
-    "migration:run": "npx typeorm migration:run -d src/database/data-source.ts",
-    "migration:revert": "npx typeorm migration:revert -d src/database/data-source.ts",
-    "seed:run": "npx typeorm-extension seed:run",
-    "seed:categories": "npx typeorm-extension seed:run --seed CategorySeeder",
+    "migration:generate": "npm run typeorm -- migration:generate",
+    "migration:run": "npm run typeorm -- migration:run",
+    "migration:revert": "npm run typeorm -- migration:revert",
+    "seed:run": "npm run seed:categories",
+    "seed:categories": "ts-node -r tsconfig-paths/register src/database/seeds/categories.seed.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
@@ -23,7 +23,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "typeorm": "typeorm-ts-node-commonjs -d src/database/data-source.ts"
+    "typeorm": "typeorm-ts-node-commonjs -d src/database/data-source.ts",
+    "test:integration": "node --max-old-space-size=512 test/run-integration.cjs"
   },
   "dependencies": {
     "@fastify/multipart": "^10.0.0",
@@ -92,6 +93,7 @@
     "globals": "^16.0.0",
     "jest": "^30.0.0",
     "prettier": "^3.4.2",
+    "socket.io-client": "^4.8.4",
     "source-map-support": "^0.5.21",
     "supertest": "^7.0.0",
     "ts-jest": "^29.2.5",
@@ -118,6 +120,10 @@
       "**/*.(t|j)s"
     ],
     "coverageDirectory": "../coverage",
-    "testEnvironment": "node"
+    "testEnvironment": "node",
+    "moduleNameMapper": {
+      "^src/(.*)$": "<rootDir>/$1",
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    }
   }
 }

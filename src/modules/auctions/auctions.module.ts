@@ -1,3 +1,4 @@
+import { SocketSessionModule } from '../../shared/socket/socket-session.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bullmq';
@@ -22,6 +23,7 @@ import { PaymentsModule } from '../payments/payments.module';
 
 @Module({
   imports: [
+    SocketSessionModule,
     TypeOrmModule.forFeature([AuctionBid, Product]),
     BullModule.registerQueue({ name: AUCTIONS_QUEUE }),
     NotificationsModule,

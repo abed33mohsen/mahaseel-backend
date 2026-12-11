@@ -476,29 +476,41 @@ export class OrdersService {
 
     try {
       // ── 1. Load and validate ───────────────────────────────────────────────
-      const order = await queryRunner.manager.findOne(Order, {
+      // Serialize all acceptances for this product before locking the order.
+      // Competing-order cancellation also writes order rows: product-first
+      // ordering avoids a product/order lock inversion between acceptances.
+      const snapshot = await queryRunner.manager.findOne(Order, {
         where: { id: orderId },
-        relations: ['buyer'],
       });
-
-      if (!order) throw new NotFoundException('Order not found');
-      if (order.merchantId !== merchantId)
+      if (!snapshot) throw new NotFoundException('Order not found');
+      if (snapshot.merchantId !== merchantId)
         throw new ForbiddenException('Access denied');
-      if (order.status !== OrderStatus.PENDING) {
-        throw new BadRequestException(
-          'Order cannot be accepted in its current state',
-        );
-      }
 
-      this.paymentsService.assertConfigured();
-
-      // ── 2. Lock and re-validate product quantity ───────────────────────────
       const product = await queryRunner.manager.findOne(Product, {
-        where: { id: order.productId },
+        where: { id: snapshot.productId },
         lock: { mode: 'pessimistic_write' },
       });
-
       if (!product) throw new NotFoundException('Associated product not found');
+
+      // Re-read AFTER acquiring the product lock. Never accept the stale snapshot.
+      // Load the buyer separately: PostgreSQL cannot FOR UPDATE a nullable join.
+      const order = await queryRunner.manager.findOne(Order, {
+        where: { id: orderId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!order) throw new NotFoundException('Order not found');
+      if (order.merchantId !== merchantId || order.productId !== product.id)
+        throw new ForbiddenException('Access denied');
+      if (order.status !== OrderStatus.PENDING)
+        throw new BadRequestException('Order cannot be accepted in its current state');
+
+      this.paymentsService.assertConfigured();
+      const buyer = await queryRunner.manager
+        .createQueryBuilder(Order, 'acceptedOrder')
+        .innerJoinAndSelect('acceptedOrder.buyer', 'buyer')
+        .where('acceptedOrder.id = :orderId', { orderId })
+        .getOne();
+      if (!buyer) throw new NotFoundException('Buyer not found');
 
       // Use availableQuantity if set, otherwise fall back to quantity
       const effectiveStock =
@@ -553,7 +565,7 @@ export class OrdersService {
 
       // Capture values needed after commit
       buyerId = order.buyerId;
-      buyerEmail = order.buyer.email;
+      buyerEmail = buyer.buyer.email;
       productName = product.name;
       finalPrice = Number(order.finalPrice);
       productId = product.id;
@@ -678,10 +690,12 @@ export class OrdersService {
       );
     }
 
-    await this.repo.update(orderId, {
-      status: OrderStatus.REJECTED,
-      rejectionReason: reason,
-    });
+    const rejected = await this.repo.update(
+      { id: orderId, merchantId, status: OrderStatus.PENDING },
+      { status: OrderStatus.REJECTED, rejectionReason: reason },
+    );
+    if (rejected.affected !== 1)
+      throw new BadRequestException('Order cannot be rejected in its current state');
     await this.redis.del(CK.one(orderId));
 
     await this.notificationsService.notify(order.buyerId, {
@@ -879,7 +893,12 @@ export class OrdersService {
       throw new BadRequestException('Only pending orders can be cancelled');
     }
 
-    await this.repo.update(orderId, { status: OrderStatus.CANCELLED });
+    const cancelled = await this.repo.update(
+      { id: orderId, buyerId, status: OrderStatus.PENDING },
+      { status: OrderStatus.CANCELLED },
+    );
+    if (cancelled.affected !== 1)
+      throw new BadRequestException('Only pending orders can be cancelled');
 
     await this.redis.del(CK.one(orderId));
 

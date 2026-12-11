@@ -1,66 +1,66 @@
-import { Logger } from '@nestjs/common';
 import {
   OnGatewayConnection,
-  OnGatewayDisconnect,
   OnGatewayInit,
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
+import { Namespace, Socket } from 'socket.io';
 import { SocketEvent } from '../../../common/enums/socket.enum';
-import { JwtService } from '@nestjs/jwt';
-import { JwtPayload } from 'src/modules/auth/interfaces/jwt-payload.interface';
+import {
+  SocketSessionService,
+  socketCors,
+} from '../../../shared/socket/socket-session.module';
 
-@WebSocketGateway({
-  cors: { origin: '*' },
-  namespace: '/notifications',
-})
+@WebSocketGateway({ namespace: '/notifications', cors: socketCors })
 export class NotificationsGateway
-  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
+  implements OnGatewayInit, OnGatewayConnection
 {
-  @WebSocketServer()
-  server: Server;
-
-  private readonly logger = new Logger(NotificationsGateway.name);
-  private readonly jwtService: JwtService;
-  afterInit() {
-    this.logger.log('NotificationsGateway initialized');
+  @WebSocketServer() server: Namespace;
+  constructor(private readonly sessions: SocketSessionService) {}
+  afterInit(namespace: Namespace) {
+    this.sessions.install(namespace);
   }
-
   async handleConnection(client: Socket) {
-    const token = client.handshake.auth?.token as string;
-    if (!token) {
-      client.disconnect();
-      return;
-    }
+    this.sessions.connected(client);
     try {
-      const payload: JwtPayload = this.jwtService.verify(token);
-      await client.join(`user:${payload.sub}`);
-      this.logger.log(
-        `Client connected: ${client.id} → room user:${payload.sub}`,
-      );
+      const session = await this.sessions.require(client);
+      // User identity is derived only from the verified access token.
+      await client.join(`user:${session.sub}`);
+      client.emit('ready');
     } catch {
-      client.disconnect();
+      /* require() disconnects invalid sessions. */
     }
   }
-
-  handleDisconnect(client: Socket) {
-    this.logger.log(`Client disconnected: ${client.id}`);
-  }
-
   sendNotificationToUser(userId: string, payload: Record<string, any>) {
-    this.server.to(`user:${userId}`).emit(SocketEvent.NOTIFICATION, payload);
+    return this.sessions.broadcast(
+      this.server,
+      `user:${userId}`,
+      SocketEvent.NOTIFICATION,
+      payload,
+    );
   }
-
   sendOrderUpdated(userId: string, payload: Record<string, any>) {
-    this.server.to(`user:${userId}`).emit(SocketEvent.ORDER_UPDATED, payload);
+    return this.sessions.broadcast(
+      this.server,
+      `user:${userId}`,
+      SocketEvent.ORDER_UPDATED,
+      payload,
+    );
   }
-
   sendAuctionUpdated(userId: string, payload: Record<string, any>) {
-    this.server.to(`user:${userId}`).emit(SocketEvent.AUCTION_UPDATED, payload);
+    return this.sessions.broadcast(
+      this.server,
+      `user:${userId}`,
+      SocketEvent.AUCTION_UPDATED,
+      payload,
+    );
   }
-
   sendWalletUpdated(userId: string, payload: Record<string, any>) {
-    this.server.to(`user:${userId}`).emit(SocketEvent.WALLET_UPDATED, payload);
+    return this.sessions.broadcast(
+      this.server,
+      `user:${userId}`,
+      SocketEvent.WALLET_UPDATED,
+      payload,
+    );
   }
 }

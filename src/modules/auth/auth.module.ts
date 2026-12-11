@@ -7,7 +7,6 @@ import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './strategies/jwt.strategy';
-import { GoogleStrategy } from './strategies/google.strategy';
 import { User } from '../users/entities/user.entity';
 import { RedisModule } from 'src/shared/redis/redis.module';
 import { PasswordService } from './services/password.service';
@@ -41,16 +40,6 @@ import type { StringValue } from 'ms';
     TokenService,
     ResetPasswordService,
     JwtStrategy,
-    {
-      provide: GoogleStrategy,
-      inject: [AuthService, ConfigService],
-      useFactory: (auth: AuthService, config: ConfigService) => {
-        const ready = config.get('google.clientId') && config.get('google.clientSecret') && config.get('google.callbackUrl');
-        if (ready) return new GoogleStrategy(auth, config);
-        if (config.get('app.env') !== 'development') throw new Error('Google OAuth configuration is required');
-        return null;
-      },
-    },
   ],
   controllers: [AuthController],
   exports: [AuthService, JwtStrategy, PassportModule],

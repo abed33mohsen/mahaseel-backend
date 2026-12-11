@@ -100,7 +100,7 @@ export class NotificationsDispatcher {
   ): Promise<void> {
     switch (channel) {
       case NotificationChannel.IN_APP:
-        this.emitInApp(notification);
+        await this.emitInApp(notification);
         return;
 
       case NotificationChannel.EMAIL:
@@ -119,8 +119,8 @@ export class NotificationsDispatcher {
   // In-App (WebSocket)
   // ─────────────────────────────────────────────────────────────────────────
 
-  private emitInApp(notification: Notification): void {
-    this.gateway.sendNotificationToUser(notification.userId, {
+  private async emitInApp(notification: Notification): Promise<void> {
+    await this.gateway.sendNotificationToUser(notification.userId, {
       id: notification.id,
       type: notification.type,
       title: notification.title,

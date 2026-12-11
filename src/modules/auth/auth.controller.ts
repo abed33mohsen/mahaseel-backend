@@ -7,11 +7,10 @@ import {
   HttpCode,
   HttpStatus,
   Req,
-  Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import type { Request, Response } from 'express';
+import type { Request } from 'express';
 
 import { AuthService } from './auth.service';
 import { ResetPasswordService } from './services/reset-password.service';
@@ -136,27 +135,7 @@ export class AuthController {
       ttl: 180_000,
     },
   })
-  async googleCallback(@Req() req: Request, @Res() res: Response) {
-    const user = req.user as User;
-
-    const tokens = await this.authService.handleGoogleCallback(user);
-
-    const frontendUrl = this.authService.getFrontendUrl();
-
-    res.cookie('access_token', tokens.accessToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-    });
-
-    res.cookie('refresh_token', tokens.refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-    });
-
-    res.redirect(`${frontendUrl}/auth/success`);
-  }
+  googleCallback() {}
 
   @Post('set-password')
   @ApiBearerAuth()

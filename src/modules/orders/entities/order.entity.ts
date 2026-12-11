@@ -9,7 +9,7 @@ import {
   JoinColumn,
   OneToMany,
 } from 'typeorm';
-import { SaleMethod, Unit } from '../../../common/enums/Unit.enum.js';
+import { SaleMethod, Unit } from '../../../common/enums/Unit.enum';
 import {
   DeliveryStatus,
   OrderStatus,

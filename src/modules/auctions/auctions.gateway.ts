@@ -1,56 +1,107 @@
 import {
+  OnGatewayConnection,
+  OnGatewayInit,
   WebSocketGateway,
   WebSocketServer,
   SubscribeMessage,
   MessageBody,
   ConnectedSocket,
-  OnGatewayConnection,
-  OnGatewayDisconnect,
+  WsException,
 } from '@nestjs/websockets';
-import { Server, Socket } from 'socket.io';
-import { Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Namespace, Socket } from 'socket.io';
+import { Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
+import { Product } from '../products/entities/product.entity';
+import { ProductStatus } from '../../common/enums/product.enum';
+import { SaleMethod } from '../../common/enums/Unit.enum';
+import { FarmStatus } from '../../common/enums/farm.enum';
+import {
+  SocketSessionService,
+  socketCors,
+} from '../../shared/socket/socket-session.module';
 
-@WebSocketGateway({
-  namespace: '/auctions',
-  cors: { origin: '*' },
-})
-export class AuctionsGateway
-  implements OnGatewayConnection, OnGatewayDisconnect
-{
-  @WebSocketServer()
-  server: Server;
-
-  private readonly logger = new Logger(AuctionsGateway.name);
-
+@WebSocketGateway({ namespace: '/auctions', cors: socketCors })
+export class AuctionsGateway implements OnGatewayInit, OnGatewayConnection {
+  @WebSocketServer() server: Namespace;
+  constructor(
+    private readonly sessions: SocketSessionService,
+    @InjectRepository(Product) private readonly products: Repository<Product>,
+  ) {}
+  afterInit(namespace: Namespace) {
+    this.sessions.install(namespace);
+  }
   handleConnection(client: Socket) {
-    this.logger.log(`Client connected: ${client.id}`);
+    this.sessions.connected(client);
   }
 
-  handleDisconnect(client: Socket) {
-    this.logger.log(`Client disconnected: ${client.id}`);
+  private productId(data: unknown): string {
+    const id = (data as { productId?: unknown } | null)?.productId;
+    if (typeof id !== 'string' || !isUUID(id))
+      throw new WsException('Invalid product identifier');
+    return id;
+  }
+  private visibleAuction(id: string) {
+    return this.products
+      .createQueryBuilder('product')
+      .innerJoin('product.farm', 'farm')
+      .innerJoin('farm.owner', 'owner')
+      .where('product.id = :id', { id })
+      .andWhere('product.isDeleted = false')
+      .andWhere('product.saleMethod = :sale', { sale: SaleMethod.AUCTION })
+      .andWhere('product.status IN (:...states)', {
+        states: [
+          ProductStatus.ACTIVE,
+          ProductStatus.SOLD,
+          ProductStatus.EXPIRED,
+        ],
+      })
+      .andWhere('farm.isDeleted = false AND farm.status = :farmState', {
+        farmState: FarmStatus.APPROVED,
+      })
+      .andWhere('owner.isActive = true AND owner.isDeleted = false')
+      .getOne();
   }
 
-  /** Client joins a product auction room to receive live bid updates */
   @SubscribeMessage('join_auction')
-  handleJoin(
-    @MessageBody() data: { productId: string },
+  async handleJoin(
+    @MessageBody() data: unknown,
     @ConnectedSocket() client: Socket,
   ) {
-    client.join(`auction:${data.productId}`);
-    this.logger.log(`Client ${client.id} joined auction:${data.productId}`);
-    return { event: 'joined', room: `auction:${data.productId}` };
+    await this.sessions.require(client);
+    const id = this.productId(data);
+    const product = await this.visibleAuction(id);
+    if (!product) throw new WsException('Auction is not available');
+    // Each socket watches one auction. Never accept a room name from a client.
+    for (const room of client.rooms)
+      if (room.startsWith('auction:')) await client.leave(room);
+    await client.join(`auction:${id}`);
+    const current = await this.visibleAuction(id);
+    if (!current) {
+      await client.leave(`auction:${id}`);
+      throw new WsException('Auction is not available');
+    }
+    return {
+      joined: true,
+      productId: id,
+      currentBid: current.currentBid,
+      closed:
+        current.status !== ProductStatus.ACTIVE ||
+        !current.auctionEndAt ||
+        current.auctionEndAt.getTime() <= Date.now(),
+    };
   }
 
   @SubscribeMessage('leave_auction')
-  handleLeave(
-    @MessageBody() data: { productId: string },
+  async handleLeave(
+    @MessageBody() data: unknown,
     @ConnectedSocket() client: Socket,
   ) {
-    client.leave(`auction:${data.productId}`);
+    await client.leave(`auction:${this.productId(data)}`);
+    return { left: true };
   }
 
-  /** Called by AuctionsService when a new bid is placed */
-  emitBidUpdate(
+  async emitBidUpdate(
     productId: string,
     payload: {
       bidId?: string;
@@ -59,24 +110,36 @@ export class AuctionsGateway
       currentBid?: number | null;
     },
   ) {
-    this.server.to(`auction:${productId}`).emit('bid_update', {
-      productId,
-      ...payload,
-      timestamp: new Date().toISOString(),
-    });
+    if (!(await this.visibleAuction(productId))) return;
+    // Deliberately whitelist shared price data; no bidder/order/account identifiers.
+    await this.sessions.broadcast(
+      this.server,
+      `auction:${productId}`,
+      'bid_update',
+      {
+        productId,
+        amount: payload.amount,
+        totalBids: payload.totalBids,
+        currentBid: payload.currentBid,
+        timestamp: new Date().toISOString(),
+      },
+    );
   }
-
-  /** Called when auction closes */
-  emitAuctionClosed(
+  async emitAuctionClosed(
     productId: string,
-    winnerId: string | null,
+    _winnerId: string | null,
     winningAmount: number | null,
   ) {
-    this.server.to(`auction:${productId}`).emit('auction_closed', {
-      productId,
-      winnerId,
-      winningAmount,
-      timestamp: new Date().toISOString(),
-    });
+    if (!(await this.visibleAuction(productId))) return;
+    await this.sessions.broadcast(
+      this.server,
+      `auction:${productId}`,
+      'auction_closed',
+      {
+        productId,
+        winningAmount,
+        timestamp: new Date().toISOString(),
+      },
+    );
   }
 }

@@ -1,6 +1,6 @@
 import { DataSource } from 'typeorm';
-import { Category } from 'src/modules/categories/entities/category.entity';
-import { AppDataSource } from 'src/config/database.config';
+import { Category } from '../../modules/categories/entities/category.entity';
+import { AppDataSource } from '../../config/database.config';
 
 /**
  * Mahaseel — Category Seeder
@@ -1063,73 +1063,26 @@ const SEED_DATA: CategorySeedRow[] = [
 // ─── Seeder ───────────────────────────────────────────────────────────────────
 
 export async function seedCategories(dataSource: DataSource): Promise<void> {
-  const repo = dataSource.getRepository(Category);
-
-  // ── Idempotent check ───────────────────────────────────────────────────────
-  const existing = await repo.count();
-  if (existing > 0) {
-    console.log(`⏭  Categories already seeded (${existing} rows). Skipping.`);
-    return;
-  }
-
-  console.log('🌱 Seeding categories…');
-
-  // ── Pass 1: Insert parent categories ───────────────────────────────────────
-  const parents = SEED_DATA.filter((r) => !r.parentSlug);
-
-  const parentEntities = repo.create(
-    parents.map((p) => ({
-      nameAr: p.nameAr,
-      nameEn: p.nameEn,
-      slug: p.slug,
-      sortOrder: p.sortOrder,
-      isActive: true,
-      parentId: null,
-      iconUrl: icon(p.iconCode), // Generate Twemoji URL
-      iconPublicId: null, // Twemoji is free/public, no need to track
-    })),
-  );
-
-  const savedParents = await repo.save(parentEntities);
-
-  // Build slug → id map for child lookups
-  const slugToId = new Map<string, string>(
-    savedParents.map((p) => [p.slug, p.id]),
-  );
-
-  console.log(`  ✅ Inserted ${savedParents.length} parent categories`);
-
-  // ── Pass 2: Insert sub-categories ─────────────────────────────────────────
-  const children = SEED_DATA.filter((r) => !!r.parentSlug);
-
-  const childEntities = repo.create(
-    children.map((c) => {
-      const parentId = slugToId.get(c.parentSlug!);
-      if (!parentId) {
-        throw new Error(
-          `Seed error: parentSlug "${c.parentSlug}" not found for child "${c.slug}"`,
-        );
-      }
-      return {
-        nameAr: c.nameAr,
-        nameEn: c.nameEn,
-        slug: c.slug,
-        sortOrder: c.sortOrder,
-        isActive: true,
-        parentId,
-        iconUrl: icon(c.iconCode),
-        iconPublicId: null,
-      };
-    }),
-  );
-
-  const savedChildren = await repo.save(childEntities);
-  console.log(`  ✅ Inserted ${savedChildren.length} sub-categories`);
-
-  const total = savedParents.length + savedChildren.length;
-  console.log(
-    `\n🎉 Done — ${total} categories seeded across ${savedParents.length} sections.\n`,
-  );
+  // A transaction and shared advisory key serialize concurrent startup/CLI seeds.
+  // Existing rows (including administrator edits) are preserved by slug.
+  await dataSource.transaction(async (manager) => {
+    await manager.query("SELECT pg_advisory_xact_lock(hashtext('mahaseel-categories-v1'))");
+    const repo = manager.getRepository(Category);
+    const existing = await repo.find();
+    const bySlug = new Map(existing.map((row) => [row.slug, row.id]));
+    for (const row of [...SEED_DATA.filter((r) => !r.parentSlug), ...SEED_DATA.filter((r) => r.parentSlug)]) {
+      if (bySlug.has(row.slug)) continue;
+      const parentId = row.parentSlug ? bySlug.get(row.parentSlug) : null;
+      if (row.parentSlug && !parentId)
+        throw new Error('Missing category parent: ' + row.parentSlug);
+      const saved = await repo.save(repo.create({
+        nameAr: row.nameAr, nameEn: row.nameEn, slug: row.slug,
+        sortOrder: row.sortOrder, isActive: true, parentId,
+        iconUrl: icon(row.iconCode), iconPublicId: null,
+      }));
+      bySlug.set(row.slug, saved.id);
+    }
+  });
 }
 
 // ─── Standalone runner ────────────────────────────────────────────────────────
